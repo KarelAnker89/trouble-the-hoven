@@ -75,9 +75,10 @@ let BS={hp:90,max:90,x:690,y:215,t:0,shootT:2,swing:0,pend:0,hit:0},bul=[],bal=[
 const lname=l=>l+1;
 function unlock(k){if(ach[k])return;ach[k]=1;saveAch();const a=ACH.find(x=>x.k===k);if(a)toasts.push({a,t:0})}
 
-function reset(){P.y=200;P.vy=0;obs=[];score=0;step=1;speed=stepSpeed(1);pops=[];inv=0;runT=0;nextTapped=false;burn=0;ang=0;angV=0;bookCount=0;spawnT=0.6;stomped=false;penalized=false;penPre=false;stompN=0;lastStompT=-9;bul=[];bal=[];BS.hp=BS.max=90;BS.t=0;BS.y=215;BS.shootT=2;BS.swing=0;BS.pend=0;BS.hit=0;hearts=hard?3:5;fireT=0;bossOn=false;bT=0;BS.x=690}
+let RS={p:0,sc:0,sb:0,bh:0,w:0},runTok=null,gs=null,subPend=0;
+function reset(){RS={p:0,sc:0,sb:0,bh:0,w:0};P.y=200;P.vy=0;obs=[];score=0;step=1;speed=stepSpeed(1);pops=[];inv=0;runT=0;nextTapped=false;burn=0;ang=0;angV=0;bookCount=0;spawnT=0.6;stomped=false;penalized=false;penPre=false;stompN=0;lastStompT=-9;bul=[];bal=[];BS.hp=BS.max=90;BS.t=0;BS.y=215;BS.shootT=2;BS.swing=0;BS.pend=0;BS.hit=0;hearts=hard?3:5;fireT=0;bossOn=false;bT=0;BS.x=690}
 function tap(){
-  if(state==='start'){reset();state='play';P.vy=LIFT}
+  if(state==='start'){reset();startRun();state='play';P.vy=LIFT}
   else if(state==='play')P.vy=LIFT;
   else if(state==='menu')state='start';
   else if((state==='over'||state==='win')&&t-flash>0.5){goNext()}
@@ -139,7 +140,7 @@ function hit(o){
   if(!(P.x-P.s/2<ox+ow&&P.x+P.s/2>ox&&P.y-P.s/2<oy+oh&&P.y+P.s/2>oy))return 0;
   return(P.vy>0&&P.y+P.s/2-oy<22)?2:1;
 }
-function win(){state='win';burst();if(hard)score=Math.round(score*1.5);flash=t;finalT=runT;if(!bestTs[lvl]||runT<bestTs[lvl]){bestTs[lvl]=runT;try{localStorage.setItem('bieb-times',JSON.stringify(bestTs))}catch(e){}}setBest()
+function win(){RS.w=1;state='win';burst();if(hard)score=Math.round(score*1.5);flash=t;finalT=runT;if(!bestTs[lvl]||runT<bestTs[lvl]){bestTs[lvl]=runT;try{localStorage.setItem('bieb-times',JSON.stringify(bestTs))}catch(e){}}setBest()
   const ok={ontwijker:lvl<2&&!stomped,dodgeball:lvl<2&&!penalized&&!penPre,lightspeed:lvl<2&&(bossOn?tB:runT)<40,echtepro:hard,sportheld:lvl===1,baas:bossOn,onraakbaar:bossOn&&!penalized};
   ach['p'+sel]=1;if(ach.p0&&ach.p1&&ach.p2)ok.trio=true;saveAch();
   for(const k in ok)if(ok[k])unlock(k)}
@@ -163,10 +164,10 @@ function update(dt){
     o.y+=Math.sin(t*3+o.ph)*(LV[lvl].rot?(o.k==='g'?90:140):(o.k==='g'?10:18))*dt;
     if(lvl===2&&step>=10&&o.x>P.x+20){const dy=P.y-o.y;o.y+=Math.max(-95,Math.min(95,dy*2.5))*dt}
     {const L=LV[lvl],fr=L[o.k==='g'?'B':o.k==='f'?'F':'A'];o.f=Math.floor(o.ft*(L.rot?(lvl===1||lvl===2?12:18):(o.k==='g'?8:10)))%((o.k==='g'&&!L.rot)?2:fr.length)}
-    if(!o.passed&&o.x<P.x-60){o.passed=true;if(!o.hit)score++}
+    if(!o.passed&&o.x<P.x-60){o.passed=true;if(!o.hit){score++;RS.p++}}
     const h=hit(o);
     if(h&&o.k==='f'){if(!o.hit&&inv<=0){o.hit=true;penalized=true;unlock('vuurdoop');burn=6.05;burnT=1;inv=1.2;kick(o,0);pops.push({x:P.x,y:P.y-20,t:0,s:'BRAND!'})}}
-    else if(h===2){stomped=true;stompN++;if(stompN===1)unlock('eerstestamp');if(t-lastStompT<1)unlock('dubbelklap');lastStompT=t;if(stompN>=10)unlock('stampfeest');const bn=(lvl===2&&o.k==='r')?10:5;score+=bn;o.passed=true;P.vy=LIFT*0.85;kick(o,1);pops.push({x:o.x,y:o.y-o.h/2,t:0,s:'+'+bn});o.dying=true;o.ft=0}
+    else if(h===2){stomped=true;stompN++;if(stompN===1)unlock('eerstestamp');if(t-lastStompT<1)unlock('dubbelklap');lastStompT=t;if(stompN>=10)unlock('stampfeest');const bn=(lvl===2&&o.k==='r')?10:5;score+=bn;RS.sc++;RS.sb+=bn;o.passed=true;P.vy=LIFT*0.85;kick(o,1);pops.push({x:o.x,y:o.y-o.h/2,t:0,s:'+'+bn});o.dying=true;o.ft=0}
     else if(h===1&&!o.hit&&inv<=0){o.hit=true;penalized=true;score=Math.max(0,score-10);inv=1.2;kick(o,0);pops.push({x:P.x,y:P.y-20,t:0,s:'-10'})}
   }
   obs=obs.filter(o=>o.x>-80&&!o.dead);
@@ -182,7 +183,7 @@ function updBoss(dt){
   const b=BS,k=1+(1-b.hp/b.max)*.7;b.t+=dt*k;bT+=dt;if(b.x>690)b.x=Math.max(690,b.x-260*dt);b.hit=Math.max(0,b.hit-dt);
   b.y=Math.max(90,Math.min(340,215+Math.sin(b.t*1.1)*115+Math.sin(b.t*2.6)*20));
   fireT-=dt;if(fireT<=0){fireT+=.16;bul.push({x:P.x+8,y:P.y+9})}
-  for(const q of bul){q.x+=720*dt;if(q.x>b.x-34&&q.y>b.y-70&&q.y<b.y+60){q.dead=1;b.hp--;score++;b.hit=.08}}
+  for(const q of bul){q.x+=720*dt;if(q.x>b.x-34&&q.y>b.y-70&&q.y<b.y+60){q.dead=1;b.hp--;score++;RS.bh++;b.hit=.08}}
   bul=bul.filter(q=>!q.dead&&q.x<W+10);
   b.shootT-=dt;if(b.shootT<=0&&bT>1.8){b.swing=.3;b.pend=1;b.shootT=1.25-.7*(1-b.hp/b.max)}
   if(b.swing>0){b.swing-=dt;if(b.pend&&b.swing<.17){b.pend=0;
@@ -335,12 +336,20 @@ try{if(!localStorage.getItem('bieb-mig3')){hs=hs.map(e=>Object.assign({},e,{l:e.
   bestTs=[bestTs[0]||0,0,bestTs[3]||0];localStorage.setItem('bieb-times',JSON.stringify(bestTs));localStorage.setItem('bieb-hs',JSON.stringify(hs));localStorage.setItem('bieb-mig3','1')}}catch(e){}
 try{const sb=JSON.parse(localStorage.getItem('bieb-bests')||'null');if(sb)bests=[sb[0]||0,sb[1]||0,sb[2]||0,sb[3]||0];else for(const e of hs){const l=e.l||0;bests[l]=Math.max(bests[l]||0,e.s)}}catch(e){}
 const lvHs=l=>hs.filter(e=>(e.l||0)===l);
+// ---- online highscores (Netlify) ----
+function gQual(){const G=gs&&gs[lvl];return !!G&&(G.length<10||better({s:score,t:runT},G[G.length-1]))}
+function loadScores(){if(subPend>0)return;try{fetch('/api/scores',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.scores)&&subPend===0)gs=j.scores}).catch(()=>{})}catch(e){}}
+function startRun(){try{runTok=fetch('/api/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({l:lvl,h:hard?1:0})}).then(r=>r.ok?r.json():null).then(j=>j&&j.tok?j.tok:null).catch(()=>null)}catch(e){runTok=null}}
+function submitScore(n){const body={n,s:score,t:Math.round(runT*100)/100,c:sel,l:lvl,h:hard?1:0,st:Object.assign({},RS)},p=runTok;subPend++;
+  Promise.resolve(p).then(tok=>{if(!tok)return null;body.tok=tok;return fetch('/api/score',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())})
+  .then(j=>{if(j&&j.ok&&j.scores)gs=j.scores;else if(j)console.warn('score niet geaccepteerd:',j.reason)}).catch(()=>{}).then(()=>{subPend--;loadScores()})}
+loadScores();
 const better=(a,b)=>a.s>b.s||(a.s===b.s&&a.t<b.t);
-function qualifies(){const L=lvHs(lvl);return score>0&&(L.length<10||better({s:score,t:runT},L[L.length-1]))}
+function qualifies(){const L=lvHs(lvl);return score>0&&(L.length<10||better({s:score,t:runT},L[L.length-1])||gQual())}
 function setBest(){if(score>(bests[lvl]||0)){bests[lvl]=score;try{localStorage.setItem('bieb-bests',JSON.stringify(bests))}catch(e){}}}
-function finish(){if(wantNext){wantNext=false;lvl++;bg=LV[lvl].bg;state='start'}else{state='menu';hsPage=Math.max(0,Math.min(2,lvl));hsPos=hsPage}}
+function finish(){if(wantNext){wantNext=false;lvl++;bg=LV[lvl].bg;state='start'}else{state='menu';loadScores();hsPage=Math.max(0,Math.min(2,lvl));hsPos=hsPage}}
 function goNext(nx){obs=[];bossOn=false;wantNext=!!nx;if(qualifies()){esel=0;state='entry'}else finish()}
-function confirmEntry(){const n=entry.join('');hs.push({n,s:score,t:runT,c:sel,h:hard,l:lvl});hs.sort((a,b)=>better(a,b)?-1:1);hs=[0,1,2,3].flatMap(l=>lvHs(l).slice(0,10));
+function confirmEntry(){const n=entry.join('');submitScore(n);hs.push({n,s:score,t:runT,c:sel,h:hard,l:lvl});hs.sort((a,b)=>better(a,b)?-1:1);hs=[0,1,2,3].flatMap(l=>lvHs(l).slice(0,10));
   try{localStorage.setItem('bieb-hs',JSON.stringify(hs));localStorage.setItem('bieb-name',n)}catch(e){}finish()}
 function box(x,y,w,hh){g.fillStyle='rgba(29,18,38,.88)';g.fillRect(x,y,w,hh);g.strokeStyle='#ffd23f';g.lineWidth=4;g.strokeRect(x,y,w,hh)}
 let hsPage=0,hsPos=0,hsLast=0,sw=null,hsDrag=0;
@@ -351,13 +360,13 @@ function hsCol(L,X,off,c){
     if(e){g.textAlign='right';txt(''+e.s,X+150,y,9);txt(fmt(e.t),X+240,y,7)}}}
 function hsArrow(cx,cy,d,on){g.fillStyle=on?'#ffd23f':'#5a4a6c';g.beginPath();g.moveTo(cx+d*10,cy-16);g.lineTo(cx+d*10,cy+16);g.lineTo(cx-d*10,cy);g.closePath();g.fill()}
 function drawMenu(){box(100,24,600,402);
-  g.textAlign='center';txt('TROUBLE @ THE HOVEN',W/2,78,24);txt('HIGHSCORES',W/2,112,12);
+  g.textAlign='center';txt('TROUBLE @ THE HOVEN',W/2,78,24);txt(gs?'HIGHSCORES - ONLINE':'HIGHSCORES',W/2,112,12);
   const dt=Math.min(.05,t-hsLast);hsLast=t;
   if(!sw)hsPos+=(hsPage-hsPos)*Math.min(1,dt*12);
   const pos=sw?hsPage+hsDrag:hsPos;
   g.save();g.beginPath();g.rect(104,126,592,190);g.clip();
   for(let c=0;c<3;c++){const ox=(c-pos)*600;if(ox<-600||ox>600)continue;
-    const L=lvHs(c);
+    const L=gs&&gs[c]?gs[c]:lvHs(c);
     g.save();g.translate(ox,0);
     g.textAlign='center';txt('LEVEL '+lname(c),W/2,146,12);
     g.fillStyle='#ffd23f';g.fillRect(130,154,540,2);
