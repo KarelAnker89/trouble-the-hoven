@@ -26,7 +26,7 @@ export function validate(e, tok, elapsed) {
   const lvl = e.l;
   if (lvl !== tok.l || !LEVELS[lvl]) return fail("level");
   if ((e.h ? 1 : 0) !== tok.h) return fail("modus");
-  if (!isInt(e.c, 2)) return fail("karakter");
+  if (!isInt(e.c, 4)) return fail("karakter");
 
   const { p, sc, sb, bh, w } = st;
   if (!isInt(e.s, 2000) || e.s < 1) return fail("score");
